@@ -109,7 +109,7 @@
 
   function sendBadge(state) {
     try {
-      chrome.runtime.sendMessage({ type: "cu-badge", text: BADGE[state] || "" });
+      chrome.runtime.sendMessage({ type: "cu-badge", text: BADGE[state] || "" }).catch(() => {});
     } catch {
       /* 夹具页面或未连接扩展时没有 runtime。 */
     }
