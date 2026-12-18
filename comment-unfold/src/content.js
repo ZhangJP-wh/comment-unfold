@@ -109,7 +109,7 @@
 
   function sendBadge(state) {
     try {
-      chrome.runtime.sendMessage({ type: "cu-badge", text: BADGE[state] || "" });
+      chrome.runtime.sendMessage({ type: "cu-badge", text: BADGE[state] || "" }).catch(() => {});
     } catch {
       /* 夹具页面或未连接扩展时没有 runtime。 */
     }
@@ -242,6 +242,7 @@
       const href = el.getAttribute("href") || "";
       if (href && !href.startsWith("#") && !href.startsWith("javascript:")) return false;
     }
+    if (el.closest("ytd-comments") && !el.getClientRects().length) return false;
     if (el.id === "less") return true;
     const text = CU.controlText(el);
     if (!text || text.length > 24) return false;
@@ -531,7 +532,7 @@
       (clicks >= CU.LIMITS.maxClicks ||
         round >= CU.LIMITS.maxRounds ||
         Date.now() - started >= CU.LIMITS.maxMs);
-    let message = "没有更多可展开的内容";
+    let message = adapter.id === "youtube" ? "本次未找到可点击的展开按钮" : "没有更多可展开的内容";
     let state = "done";
     if (capped) {
       state = "capped";

@@ -156,16 +156,20 @@ function pagersIn(region) {
     },
     expandables(region) {
       const found = [];
-      region.querySelectorAll("ytd-button-renderer#more-replies, #more-replies").forEach((host) => {
-        const buttons = [
-          ...host.querySelectorAll("button, [role='button']"),
-          ...(host.shadowRoot ? [...host.shadowRoot.querySelectorAll("button, [role='button']")] : []),
-        ];
-        const target = buttons.find((btn) => /条回复|\breplies\b|show more/i.test(CU.controlText(btn)));
-        if (!target) return;
-        const text = CU.controlText(target);
-        if (CU.disabled(target) || CU.isReject(text)) return;
-        found.push(target);
+      // Reply toggles can live directly under a thread. Their accessible
+      // name may differ from the visible count, even on the same button.
+      CU.deepQueryAll(region, "button, [role='button'], #more-replies, yt-button-shape").forEach((btn) => {
+        if (!btn.matches("button, [role='button']") && btn.querySelector("button, [role='button']")) return;
+        if (CU.disabled(btn) || CU.layoutHidden(btn) || !btn.getClientRects().length) return;
+        if (CU.closestHost(btn, "#content-text, #less-replies, [aria-expanded='true']:is(button,[role=button],yt-button-shape)")) return;
+        const replies = CU.closestHost(btn, "ytd-comment-replies-renderer, #more-replies, #replies");
+        if (!replies && !CU.closestHost(btn, "ytd-comment-thread-renderer, ytd-comment-view-model")) return;
+        const labels = [btn.innerText, btn.getAttribute("aria-label"), btn.title]
+          .filter(Boolean).map(t => t.replace(/[\u200b-\u200f\ufeff]/g, "").replace(/\s+/g, " ").trim());
+        if (labels.some(t => /收起|隐藏|隱藏|折叠|摺疊|取消|\b(hide|collapse|show less)\b/i.test(t))) return;
+        const count = labels.some(t => /^(?:查看|展开|显示|查看全部|顯示|展開)?\s*[\d,.]+\s*(?:条|條|則|个|個)?\s*(?:回复|回覆|則回應|repl(?:y|ies))$/i.test(t));
+        const more = replies && labels.some(t => CU.looksLikeExpand(t) || /^(?:查看更多|加载更多|更多|顯示更多)\s*(?:[\d,.]+\s*[条條則]?)?\s*(?:回复|回覆)$/.test(t));
+        if (count || more) found.push(btn);
       });
 
       region.querySelectorAll("ytd-comment-view-model ytd-expander #more, ytd-comment-renderer ytd-expander #more").forEach((more) => {
@@ -176,12 +180,6 @@ function pagersIn(region) {
         if (CU.isReject(text)) return;
         if (text && !CU.looksLikeExpand(text) && text !== "了解详情" && text !== "更多") return;
         found.push(more);
-      });
-
-      CU.deepQueryAll(region, "ytd-comment-replies-renderer button, ytd-comment-replies-renderer [role='button']").forEach((btn) => {
-        const text = CU.controlText(btn);
-        if (!CU.looksLikeExpand(text) || CU.disabled(btn)) return;
-        found.push(btn);
       });
 
       return CU.dedupeInnermost(found);
