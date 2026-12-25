@@ -6,12 +6,24 @@
     .cu-btn, .cu-hint, .cu-off {
       font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
     }
-    .cu-btn {
+    .cu-controls {
       position: fixed;
-      right: 20px;
-      bottom: 20px;
-      z-index: 2147483646;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column-reverse;
+      align-items: flex-end;
+      gap: 8px;
       max-width: min(280px, calc(100vw - 32px));
+    }
+    .cu-btn, .cu-off {
+      box-sizing: border-box;
+      max-width: 100%;
+      min-height: 40px;
+      overflow-wrap: anywhere;
+    }
+    .cu-btn {
+      z-index: 2147483646;
       border: 0;
       border-radius: 999px;
       padding: 10px 16px;
@@ -29,10 +41,7 @@
     .cu-btn[data-state="missing"],
     .cu-btn[data-state="stopped"] { background: #5c6562; }
     .cu-off {
-      position: fixed;
-      right: 20px;
-      bottom: 76px;
-      z-index: 2147483646;
+
       border: 0;
       border-radius: 999px;
       padding: 8px 14px;
@@ -52,7 +61,7 @@
       box-sizing: border-box;
       padding: 8px 12px;
       border-radius: 10px;
-      background: rgba(20, 24, 28, 0.55);
+      background: #20252c;
       color: #fff;
       font-size: 13px;
       line-height: 1.45;
@@ -63,9 +72,17 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
     }
     .cu-hint[data-show="1"] { opacity: 1; }
-    @media (max-width: 640px) {
-      .cu-btn { right: 12px; bottom: 12px; font-size: 13px; padding: 8px 12px; }
-      .cu-off { right: 12px; bottom: 64px; }
+    button:focus-visible {
+      outline: 2px solid white;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 5px #135ec4;
+    }
+    .cu-status {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
     }
   `;
 
@@ -122,6 +139,9 @@
     ui.button.dataset.state = state;
     ui.button.textContent = message || "展开评论";
     ui.button.title = message || "展开当前页评论";
+    const status = ui.host.shadowRoot.querySelector('.cu-status');
+    if (status.textContent !== message) status.textContent = message || '';
+    ui.button.setAttribute('aria-disabled', String(state === 'running'));
     sendBadge(state);
     paintCycle();
   }
@@ -152,7 +172,17 @@
     hint.className = "cu-hint";
     hint.dataset.show = "0";
     hint.setAttribute("aria-hidden", "true");
-    shadow.append(style, off, button, hint);
+    const controls = document.createElement("div");
+    controls.className = "cu-controls";
+    controls.lang = "zh-CN";
+    controls.setAttribute("role", "group");
+    controls.setAttribute("aria-label", "评论全开");
+    controls.append(button, off);
+    const status = document.createElement("div");
+    status.className = "cu-status";
+    status.lang = "zh-CN";
+    status.setAttribute("role", "status");
+    shadow.append(style, controls, hint, status);
     (document.documentElement || document.body).appendChild(host);
     button.addEventListener("click", (event) => {
       event.preventDefault();
@@ -169,6 +199,7 @@
       event.stopPropagation();
       if (ui.phase === "off") return;
       CU.cycle();
+      if (off.hidden && button.isConnected) button.focus();
     });
     ui.host = host;
     ui.button = button;
